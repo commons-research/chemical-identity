@@ -40,8 +40,27 @@ pub enum Answer {
     Ambiguous(&'static [Item]),
     NotFound,
     /// An item of this key has a `P662` value that is no PubChem CID. The
-    /// other keys of the reply keep their answers.
-    MalformedCid,
+    /// other keys of the reply keep their answers. The error names the lowest
+    /// such QID and its lowest such value in text order.
+    MalformedCid {
+        qid: &'static str,
+        value: &'static str,
+    },
+}
+
+/// One item as a store holds it, with its `P662` values as written.
+pub struct RawItem {
+    pub qid: &'static str,
+    pub label: Option<&'static str>,
+    pub pubchem_cids: &'static [&'static str],
+}
+
+/// The raw items a store holds for one key, and the answer they give.
+pub struct RawCase {
+    pub name: &'static str,
+    pub key: &'static str,
+    pub items: &'static [RawItem],
+    pub expected: Answer,
 }
 
 /// The items a store holds for one key, and the answer they give.
@@ -239,7 +258,13 @@ pub const CASES: &[Case] = &[
         ],
         absent: &[],
         expected: Expected::Answers(&[
-            (BETA, Answer::MalformedCid),
+            (
+                BETA,
+                Answer::MalformedCid {
+                    qid: "Q20",
+                    value: "10a",
+                },
+            ),
             (
                 CAFFEINE,
                 Answer::Matched(Item {
@@ -260,7 +285,46 @@ pub const CASES: &[Case] = &[
             Some("0"),
         )],
         absent: &[],
-        expected: Expected::Answers(&[(BETA, Answer::MalformedCid)]),
+        expected: Expected::Answers(&[(
+            BETA,
+            Answer::MalformedCid {
+                qid: "Q20",
+                value: "0",
+            },
+        )]),
+    },
+    Case {
+        name: "malformed PubChem CIDs on two items name the lowest QID and its lowest value",
+        keys: &[GAMMA],
+        rows: &[
+            row(
+                GAMMA,
+                "http://www.wikidata.org/entity/Q31",
+                None,
+                Some("7a"),
+            ),
+            row(
+                GAMMA,
+                "http://www.wikidata.org/entity/Q30",
+                None,
+                Some("101"),
+            ),
+            row(
+                GAMMA,
+                "http://www.wikidata.org/entity/Q30",
+                None,
+                Some("abc"),
+            ),
+            row(GAMMA, "http://www.wikidata.org/entity/Q30", None, Some("0")),
+        ],
+        absent: &[],
+        expected: Expected::Answers(&[(
+            GAMMA,
+            Answer::MalformedCid {
+                qid: "Q30",
+                value: "0",
+            },
+        )]),
     },
     Case {
         name: "a label with a comma and quotation marks keeps them",
@@ -499,5 +563,76 @@ pub const STORE_CASES: &[StoreCase] = &[
                 pubchem_cids: &[],
             },
         ]),
+    },
+];
+
+pub const RAW_CASES: &[RawCase] = &[
+    RawCase {
+        name: "no raw item is not found",
+        key: ALPHA,
+        items: &[],
+        expected: Answer::NotFound,
+    },
+    RawCase {
+        name: "one raw item without a label is matched without a label",
+        key: GAMMA,
+        items: &[RawItem {
+            qid: "Q31",
+            label: None,
+            pubchem_cids: &["303"],
+        }],
+        expected: Answer::Matched(Item {
+            qid: "Q31",
+            label: None,
+            pubchem_cids: &["303"],
+        }),
+    },
+    RawCase {
+        name: "raw items order by QID number and their CIDs by number",
+        key: ALPHA,
+        items: &[
+            RawItem {
+                qid: "Q10",
+                label: Some("alpha"),
+                pubchem_cids: &["1000", "999"],
+            },
+            RawItem {
+                qid: "Q9",
+                label: None,
+                pubchem_cids: &[],
+            },
+        ],
+        expected: Answer::Ambiguous(&[
+            Item {
+                qid: "Q9",
+                label: None,
+                pubchem_cids: &[],
+            },
+            Item {
+                qid: "Q10",
+                label: Some("alpha"),
+                pubchem_cids: &["999", "1000"],
+            },
+        ]),
+    },
+    RawCase {
+        name: "a malformed raw CID refuses the key, naming the lowest QID and its lowest value",
+        key: GAMMA,
+        items: &[
+            RawItem {
+                qid: "Q31",
+                label: None,
+                pubchem_cids: &["7a"],
+            },
+            RawItem {
+                qid: "Q30",
+                label: Some("compound gamma"),
+                pubchem_cids: &["101", "abc", "0"],
+            },
+        ],
+        expected: Answer::MalformedCid {
+            qid: "Q30",
+            value: "0",
+        },
     },
 ];

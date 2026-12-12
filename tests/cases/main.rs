@@ -2,10 +2,13 @@
 
 mod table;
 
-use chemical_identity::{Answer, Chemical, InChIKey, Lookup, PubchemCid, Qid, ReplyError};
+use chemical_identity::{
+    Answer, Chemical, InChIKey, Lookup, MalformedCid, PubchemCid, PubchemCidError, Qid,
+    RawChemical, ReplyError,
+};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use table::{CASES, CIDS, CIDS_IN_ORDER, Case, Expected, Item, STORE_CASES};
+use table::{CASES, CIDS, CIDS_IN_ORDER, Case, Expected, Item, RAW_CASES, STORE_CASES};
 
 const ENTITY: &str = "http://www.wikidata.org/entity/";
 
@@ -75,15 +78,21 @@ fn chemical(key: &str, item: &Item) -> Chemical {
     }
 }
 
-/// The expected answer, or `None` for a key refused for a malformed PubChem CID.
-fn answer(key: &str, expected: &table::Answer) -> Option<Answer> {
+fn qid(text: &str) -> Qid {
+    text.parse().expect("a case item is a QID")
+}
+
+fn answer(key: &str, expected: &table::Answer) -> Result<Answer, MalformedCid> {
     match expected {
-        table::Answer::Matched(item) => Some(Answer::Matched(chemical(key, item))),
-        table::Answer::Ambiguous(items) => Some(Answer::Ambiguous(
+        table::Answer::Matched(item) => Ok(Answer::Matched(chemical(key, item))),
+        table::Answer::Ambiguous(items) => Ok(Answer::Ambiguous(
             items.iter().map(|item| chemical(key, item)).collect(),
         )),
-        table::Answer::NotFound => Some(Answer::NotFound),
-        table::Answer::MalformedCid => None,
+        table::Answer::NotFound => Ok(Answer::NotFound),
+        table::Answer::MalformedCid { qid: item, value } => Err(MalformedCid {
+            qid: qid(item),
+            source: PubchemCidError((*value).to_owned()),
+        }),
     }
 }
 
@@ -94,11 +103,7 @@ fn every_case_gives_its_answer() {
         let parsed = Lookup::new(&keys).parse(&reply(case));
         match (&case.expected, parsed) {
             (Expected::Answers(expected), Ok(answers)) => {
-                let answers: BTreeMap<InChIKey, Option<Answer>> = answers
-                    .into_iter()
-                    .map(|(key, answer)| (key, answer.ok()))
-                    .collect();
-                let expected: BTreeMap<InChIKey, Option<Answer>> = expected
+                let expected: BTreeMap<InChIKey, Result<Answer, MalformedCid>> = expected
                     .iter()
                     .map(|(key, expected)| (inchikey(key), answer(key, expected)))
                     .collect();
@@ -124,10 +129,10 @@ fn items_from_a_store_decide_as_the_reply_does() {
                     items.iter().rev().map(|item| chemical(key, item)).collect()
                 }
                 table::Answer::NotFound => Vec::new(),
-                table::Answer::MalformedCid => continue,
+                table::Answer::MalformedCid { .. } => continue,
             };
             assert_eq!(
-                Some(Answer::from_items(items)),
+                Ok(Answer::from_items(items)),
                 answer(key, expected),
                 "{}",
                 case.name
@@ -145,11 +150,67 @@ fn items_from_a_store_give_their_answer() {
             .map(|item| chemical(case.key, item))
             .collect();
         assert_eq!(
-            Some(Answer::from_items(items)),
+            Ok(Answer::from_items(items)),
             answer(case.key, &case.expected),
             "{}",
             case.name
         );
+    }
+}
+
+#[test]
+fn raw_items_from_a_store_give_their_answer() {
+    for case in RAW_CASES {
+        let items = case
+            .items
+            .iter()
+            .map(|item| {
+                let raw = RawChemical {
+                    label: item.label.map(str::to_owned),
+                    pubchem_cids: item
+                        .pubchem_cids
+                        .iter()
+                        .map(|&cid| cid.to_owned())
+                        .collect(),
+                };
+                (qid(item.qid), raw)
+            })
+            .collect();
+        assert_eq!(
+            Answer::from_raw_items(inchikey(case.key), items),
+            answer(case.key, &case.expected),
+            "{}",
+            case.name
+        );
+    }
+}
+
+#[test]
+fn raw_rows_decide_as_the_reply_does() {
+    for case in CASES {
+        let Expected::Answers(expected) = case.expected else {
+            continue;
+        };
+        for (key, expected) in expected {
+            let mut items: BTreeMap<Qid, RawChemical> = BTreeMap::new();
+            for row in case.rows.iter().filter(|row| row.key == *key) {
+                let item = items
+                    .entry(Qid::from_entity_iri(row.item).expect("a case item is an entity IRI"))
+                    .or_default();
+                if let Some(label) = row.label {
+                    item.label = Some(label.to_owned());
+                }
+                if let Some(cid) = row.cid {
+                    item.pubchem_cids.insert(cid.to_owned());
+                }
+            }
+            assert_eq!(
+                Answer::from_raw_items(inchikey(key), items),
+                answer(key, expected),
+                "{}",
+                case.name
+            );
+        }
     }
 }
 
