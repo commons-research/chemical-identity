@@ -1,0 +1,50 @@
+{
+  "head" : {
+    "vars" : [ "key", "recordCount", "records" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "key" : {
+        "type" : "literal",
+        "value" : "AAAAAAAAAAAAAA-UHFFFAOYSA-N"
+      },
+      "recordCount" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "1"
+      },
+      "records" : {
+        "type" : "literal",
+        "value" : "_"
+      }
+    }, {
+      "key" : {
+        "type" : "literal",
+        "value" : "RYYVLZVUVIJVGH-UHFFFAOYSA-N"
+      },
+      "recordCount" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "4"
+      },
+      "records" : {
+        "type" : "literal",
+        "value" : "_|Q60235,P662,2519|Q60235,item,|Q60235,label,caffeine"
+      }
+    }, {
+      "key" : {
+        "type" : "literal",
+        "value" : "WQZGKKKJIJFFOK-UHFFFAOYSA-N"
+      },
+      "recordCount" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#integer",
+        "type" : "literal",
+        "value" : "7"
+      },
+      "records" : {
+        "type" : "literal",
+        "value" : "_|Q424248,P662,206|Q23905960,P662,206|Q424248,item,|Q23905960,item,|Q424248,label,pyranose|Q23905960,label,glucopyranose"
+      }
+    } ]
+  }
+}
