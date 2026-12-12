@@ -10,10 +10,10 @@ keywords = ["inchikey", "wikidata", "pubchem", "chemistry"]
 categories = ["science"]
 
 [dependencies]
-inchi-parser = { git = "https://github.com/earth-metabolome-initiative/inchi-parser" }
+inchi-parser = { git = "https://github.com/earth-metabolome-initiative/inchi-parser", branch = "main" }
 serde_json = "1"
 thiserror = "2"
-wikidata-lookup = { git = "https://github.com/commons-research/wikidata-lookup" }
+wikidata-lookup = { git = "https://github.com/commons-research/wikidata-lookup", branch = "main" }
 
 [lints.rust]
 missing_docs = "warn"
