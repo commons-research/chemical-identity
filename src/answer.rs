@@ -29,8 +29,10 @@ pub enum Answer {
 }
 
 impl Answer {
-    /// Decides the answer for one key from the items that state it, such as the items a
-    /// program reads from its own copy of Wikidata.
+    /// Decides the answer for one key from the items that state it.
+    ///
+    /// [`Lookup::parse`](crate::Lookup::parse) decides with this function, and a program
+    /// that reads the items of a key from its own copy of Wikidata decides with it too.
     #[must_use]
     pub fn from_items(mut items: Vec<Chemical>) -> Self {
         if items.len() > 1 {
