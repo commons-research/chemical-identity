@@ -39,7 +39,7 @@ assert_eq!(chemical.pubchem_cids.iter().map(|cid| cid.get()).collect::<Vec<_>>()
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-A program that keeps the items of each key in its own copy of Wikidata decides with [`Answer::from_items`], so the copy and a live lookup give the same answers.
+A program that keeps the items of each key in its own copy of Wikidata decides with [`Answer::from_raw_items`], which checks the `P662` values as written, or with [`Answer::from_items`] when the CIDs are already checked. The copy and a live lookup then give the same answers.
 
 ```rust
 use chemical_identity::{Answer, Chemical, InChIKey};

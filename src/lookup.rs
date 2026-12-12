@@ -1,8 +1,5 @@
-use crate::{Answer, Chemical, InChIKey, PubchemCidError, Qid};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::LazyLock,
-};
+use crate::{Answer, InChIKey, MalformedCid, Qid, RawChemical};
+use std::{collections::BTreeMap, sync::LazyLock};
 use wikidata_lookup::{Fields, Items, ValueLookup};
 
 const SELECTION: &str = "?item wdt:P235 ?key";
@@ -38,18 +35,6 @@ pub enum ReplyError {
         /// The item.
         qid: Qid,
     },
-}
-
-/// An item of the key states a `P662` value that is no PubChem CID, so the key has no
-/// answer. The other keys of the reply keep theirs.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("{qid} states a malformed PubChem CID")]
-pub struct MalformedCid {
-    /// The item.
-    pub qid: Qid,
-    /// The malformed value.
-    #[source]
-    pub source: PubchemCidError,
 }
 
 /// A lookup of the Wikidata items that state full InChIKeys with `P235`, with their English
@@ -97,31 +82,21 @@ impl<'keys> Lookup<'keys> {
 }
 
 fn answer(inchikey: InChIKey, items: Items) -> Result<Result<Answer, MalformedCid>, ReplyError> {
-    let mut chemicals = Vec::with_capacity(items.len());
-    let mut malformed = None;
+    let mut raw = BTreeMap::new();
     for (qid, mut values) in items {
         let mut labels = values.remove(LABEL).unwrap_or_default().into_iter();
         let label = labels.next();
         if labels.next().is_some() {
             return Err(ReplyError::ConflictingLabels { inchikey, qid });
         }
-        let pubchem_cids = values
-            .remove(PUBCHEM_CID)
-            .unwrap_or_default()
-            .iter()
-            .map(|cid| cid.parse())
-            .collect::<Result<BTreeSet<_>, _>>();
-        match pubchem_cids {
-            Ok(pubchem_cids) => chemicals.push(Chemical {
-                inchikey,
-                qid,
+        let pubchem_cids = values.remove(PUBCHEM_CID).unwrap_or_default();
+        raw.insert(
+            qid,
+            RawChemical {
                 label,
                 pubchem_cids,
-            }),
-            Err(source) => {
-                malformed.get_or_insert(MalformedCid { qid, source });
-            }
-        }
+            },
+        );
     }
-    Ok(malformed.map_or_else(|| Ok(Answer::from_items(chemicals)), Err))
+    Ok(Answer::from_raw_items(inchikey, raw))
 }
