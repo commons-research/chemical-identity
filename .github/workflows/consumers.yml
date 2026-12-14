@@ -1,0 +1,43 @@
+name: Consumer checks
+
+"on":
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cunaguaro:
+    name: cunaguaro
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: chemical-identity
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: oolonek/cunaguaro
+          path: cunaguaro
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - name: Point cunaguaro at this pull request's chemical-identity
+        working-directory: cunaguaro
+        run: |
+          cat >> Cargo.toml <<'EOF'
+
+          [patch."https://github.com/commons-research/chemical-identity"]
+          chemical-identity = { path = "../chemical-identity" }
+          EOF
+      # Blocks are followed at the tip of main, so the consumer's lockfile is refreshed to match.
+      - run: cargo update
+        working-directory: cunaguaro
+      - run: cargo test --release
+        working-directory: cunaguaro
